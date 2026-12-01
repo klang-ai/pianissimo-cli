@@ -1,7 +1,7 @@
 import { Command, Option, InvalidArgumentError } from 'commander';
 import { resolve } from 'node:path';
 import { once } from 'node:events';
-import { LANGUAGES, MODELS, VERSION, paths, settingsFor, type Language } from './config.js';
+import { LANGUAGE_ALIASES, LANGUAGES, MODELS, VERSION, paths, requirePinnedRevision, settingsFor, type Language } from './config.js';
 import { discoverSources } from './sources.js';
 import { runSources } from './pipeline.js';
 import { render } from './export.js';
@@ -42,8 +42,14 @@ interface Options {
   dryRun: boolean; json: boolean; quiet: boolean; language: Language; revision?: string; chunkSeconds?: number;
   downloads: number; keepAudio: boolean; source: 'auto' | 'feed' | 'web';
 }
+const language = (value: string): Language => {
+  const choices = [...LANGUAGES, ...Object.keys(LANGUAGE_ALIASES)];
+  if (!choices.includes(value)) throw new InvalidArgumentError(`Allowed choices are ${choices.join(', ')}.`);
+  return LANGUAGE_ALIASES[value] ?? value as Language;
+};
 function languageOption() {
-  return new Option('-l, --language <language>', 'speech language: sv (Swedish) or da (Danish)').choices(LANGUAGES).default('sv');
+  return new Option('-l, --language <language>', 'speech language: sv (Swedish), da (Danish), nb (Norwegian Bokmål) or nn (Norwegian Nynorsk); no means nb')
+    .choices([...LANGUAGES, ...Object.keys(LANGUAGE_ALIASES)]).argParser(language).default('sv');
 }
 function sourceOptions(command: Command) {
   return command.argument('[source]', 'file, folder, podcast RSS feed or media URL')
@@ -63,8 +69,8 @@ function sourceOptions(command: Command) {
     .addOption(new Option('--downloads <count>', 'number of inputs prepared ahead').argParser(integer(1, 4)).default(2).hideHelp())
     .addOption(new Option('--keep-audio', 'retain temporary audio').hideHelp());
 }
-const program = sourceOptions(new Command().enablePositionalOptions().name('pianissimo').description('Swedish and Danish speech to text. Give it a file, folder, podcast feed or media URL.').version(VERSION));
-program.addHelpText('after', `\nExamples:\n  pianissimo interview.wav\n  pianissimo interview.wav --format srt > interview.srt\n  pianissimo interview.wav --language da\n  pianissimo ./recordings --recursive --format txt,srt --output ./transcripts\n  pianissimo 'https://www.youtube.com/@svt/videos' --limit 3\n  pianissimo 'https://api.sr.se/api/rss/pod/itunes/3795' --limit 1\n\nTranscripts go to stdout. Use --output to also save files.\nRun pianissimo setup once. Use --help-all for advanced options.`);
+const program = sourceOptions(new Command().enablePositionalOptions().name('pianissimo').description('Swedish, Danish and Norwegian speech to text. Give it a file, folder, podcast feed or media URL.').version(VERSION));
+program.addHelpText('after', `\nExamples:\n  pianissimo interview.wav\n  pianissimo interview.wav --format srt > interview.srt\n  pianissimo interview.wav --language da\n  pianissimo interview.wav --language nn\n  pianissimo ./recordings --recursive --format txt,srt --output ./transcripts\n  pianissimo 'https://www.youtube.com/@svt/videos' --limit 3\n  pianissimo 'https://api.sr.se/api/rss/pod/itunes/3795' --limit 1\n\nTranscripts go to stdout. Use --output to also save files.\nRun pianissimo setup once. Use --help-all for advanced options.`);
 program.option('--help-all', 'show advanced options');
 program.on('option:help-all', () => {
   for (const option of program.options) option.hidden = false;
@@ -96,8 +102,10 @@ async function transcribe(input: string | undefined, options: Options, command: 
     return;
   }
   const defaults = settingsFor(options.language);
+  const settings = { ...defaults, revision: options.revision ?? defaults.revision, device: options.device, chunkSeconds: options.chunkSeconds ?? defaults.chunkSeconds };
+  requirePinnedRevision(settings.model, settings.revision);
   const result = await runSources(discover, { output: options.output === undefined ? undefined : resolve(options.output), formats: options.format,
-    settings: { ...defaults, revision: options.revision ?? defaults.revision, device: options.device, chunkSeconds: options.chunkSeconds ?? defaults.chunkSeconds },
+    settings,
     downloads: options.downloads, keepAudio: options.keepAudio, force: options.force }, {
     signal: abort.signal, reporter,
     onResult: options.json ? output : async result => {

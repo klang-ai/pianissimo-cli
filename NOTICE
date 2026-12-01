@@ -1,4 +1,4 @@
-Pianissimo CLI uses the Klang Pianissimo Swedish and Danish speech recognition models.
+Pianissimo CLI uses the Klang Pianissimo Swedish, Danish and Norwegian speech recognition models.
 
 Model: KlangAI/pianissimo-sv
 Author: Klang
@@ -10,6 +10,12 @@ Default revision: 8f1f6d8f8bd7482a5ea1d2bfaf6ef5be61597138
 Model: KlangAI/pianissimo-da
 Author: Klang
 Source: https://huggingface.co/KlangAI/pianissimo-da
+Model license: Creative Commons Attribution 4.0 International
+License: https://creativecommons.org/licenses/by/4.0/
+
+Model: KlangAI/pianissimo-no
+Author: Klang
+Source: https://huggingface.co/KlangAI/pianissimo-no
 Model license: Creative Commons Attribution 4.0 International
 License: https://creativecommons.org/licenses/by/4.0/
 

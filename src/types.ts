@@ -20,6 +20,8 @@ export interface Settings {
   device: Device;
   chunkSeconds: number;
   pipelineVersion: number;
+  // Written standard for models with a language prompt (Norwegian nb/nn).
+  targetLang?: string;
 }
 export interface Word { start: number; end: number; text: string }
 export interface Recognition { text: string; words: Word[] }

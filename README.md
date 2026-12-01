@@ -1,6 +1,6 @@
 # Pianissimo CLI
 
-Transcribe Swedish or Danish audio from your terminal with [Klang Pianissimo](https://huggingface.co/KlangAI/pianissimo-sv). Takes local files, folders, podcast feeds, YouTube channels and media URLs. Inference runs on your computer; audio is not uploaded to a transcription service.
+Transcribe Swedish, Danish or Norwegian audio from your terminal with [Klang Pianissimo](https://huggingface.co/KlangAI/pianissimo-sv). Takes local files, folders, podcast feeds, YouTube channels and media URLs. Inference runs on your computer; audio is not uploaded to a transcription service.
 
 ```bash
 pianissimo interview.wav
@@ -9,6 +9,7 @@ pianissimo 'https://www.youtube.com/@svt/videos' --limit 3 --output ./svt
 pianissimo 'https://api.sr.se/api/rss/pod/itunes/3795' --limit 1
 pianissimo 'https://www.svtplay.se/klipp/eDvaJEz/vem-ar-alexander-ernstberger'
 pianissimo interview.wav --language da
+pianissimo interview.wav --language nn
 ```
 
 ## Install
@@ -57,7 +58,17 @@ pianissimo doctor --language da
 pianissimo interview.wav --language da --format srt > interview.srt
 ```
 
-Swedish remains the default. `setup` downloads the model for the chosen language, about 2.51 GB each; a missing model is otherwise downloaded on first use. Transcripts from the two models are cached separately.
+## Norwegian
+
+Add `--language nb` for Bokmål or `--language nn` for Nynorsk to use [Klang Pianissimo for Norwegian](https://huggingface.co/KlangAI/pianissimo-no). It is one model that writes either standard: the language option chooses how the transcript is written, whatever dialect is spoken. `--language no` means Bokmål.
+
+```bash
+pianissimo setup --language nb
+pianissimo interview.wav --language nb
+pianissimo interview.wav --language nn --format srt > interview.srt
+```
+
+Swedish remains the default. `setup` downloads the model for the chosen language, about 2.51 GB each; Bokmål and Nynorsk share one download. A missing model is otherwise downloaded on first use. Transcripts are cached separately per model and written standard.
 
 ## Sources
 
@@ -190,4 +201,4 @@ git push origin main --follow-tags
 
 The CLI source code is licensed under the [MIT License](LICENSE).
 
-The Pianissimo models for [Swedish](https://huggingface.co/KlangAI/pianissimo-sv) and [Danish](https://huggingface.co/KlangAI/pianissimo-da) are developed by Klang and licensed separately under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Model weights are downloaded unchanged and are not bundled with the CLI. See [NOTICE](NOTICE) for model attribution. Dependencies retain their own licenses.
+The Pianissimo models for [Swedish](https://huggingface.co/KlangAI/pianissimo-sv), [Danish](https://huggingface.co/KlangAI/pianissimo-da) and [Norwegian](https://huggingface.co/KlangAI/pianissimo-no) are developed by Klang and licensed separately under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Model weights are downloaded unchanged and are not bundled with the CLI. See [NOTICE](NOTICE) for model attribution. Dependencies retain their own licenses.

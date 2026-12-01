@@ -4,7 +4,7 @@ import { createWriteStream, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { lifecycle, subprocessOptions } from './subprocess.js';
-import { modelFilename, paths, pythonPath, ROOT } from './config.js';
+import { modelFilename, paths, pythonPath, requirePinnedRevision, ROOT } from './config.js';
 import type { Engine, Recognition, Runtime, Settings, Word } from './types.js';
 
 // A dead/misconfigured worker cannot process any later source in this run.
@@ -39,6 +39,7 @@ export class NemoEngine implements Engine {
   private start(signal: AbortSignal) {
     if (this.ready) return this.ready;
     signal.throwIfAborted();
+    requirePinnedRevision(this.settings.model, this.settings.revision);
     this.onStatus('Starting the Pianissimo inference worker.');
     mkdirSync(this.home.logs, { recursive: true, mode: 0o700 });
     const logPath = join(this.home.logs, `worker-${Date.now()}-${process.pid}.log`);
@@ -46,6 +47,7 @@ export class NemoEngine implements Engine {
     log.on('error', () => {});
     const child = spawn(pythonPath(this.home), ['-u', join(ROOT, 'worker/pianissimo_worker.py'),
       '--model', this.settings.model, '--revision', this.settings.revision, '--filename', modelFilename(this.settings.model),
+      ...(this.settings.targetLang ? ['--target-lang', this.settings.targetLang] : []),
       '--device', this.settings.device, '--cache-dir', this.home.models], {
       stdio: ['pipe', 'pipe', 'pipe'], ...subprocessOptions,
       env: { ...process.env, PYTHONUNBUFFERED: '1', HF_HUB_DISABLE_TELEMETRY: '1', TOKENIZERS_PARALLELISM: 'false' },
