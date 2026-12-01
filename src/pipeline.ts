@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { paths } from './config.js';
 import { TranscriptCache } from './cache.js';
 import { acquireLock } from './lock.js';
-import { prepareAudio, sliceAudio } from './media.js';
+import { cutPoints, prepareAudio, sliceAudio } from './media.js';
 import { EngineError, NemoEngine } from './engine.js';
 import { exportStem, exportTranscript } from './export.js';
 import { cacheKey, message, duration, hashFile } from './util.js';
@@ -11,11 +11,8 @@ import { importModels } from './state.js';
 import type { Reporter } from './reporter.js';
 import type { Engine, RunOptions, Source, Transcript, Word } from './types.js';
 
-export function offsetWords(words: Word[], offset: number, start: number, end: number): Word[] {
-  return words.filter(word => {
-    const midpoint = offset + (word.start + word.end) / 2;
-    return midpoint >= start && midpoint < end;
-  }).map(word => ({ ...word, start: Math.max(start, offset + word.start), end: Math.min(end, offset + word.end) }));
+export function offsetWords(words: Word[], start: number, end: number): Word[] {
+  return words.map(word => ({ ...word, start: Math.min(end, start + word.start), end: Math.min(end, start + word.end) }));
 }
 
 // At most `concurrency` prepared inputs wait ahead of the single inference worker.
@@ -110,17 +107,16 @@ export async function runSources(sources: ((signal: AbortSignal) => AsyncIterabl
             modelCacheReady = true;
             const started = performance.now();
             const words: Word[] = [];
-            const count = Math.max(1, Math.ceil((audio!.duration - 0.02) / options.settings.chunkSeconds));
+            const bounds = [0, ...await cutPoints(audio!.path, audio!.duration, options.settings.chunkSeconds), audio!.duration];
+            const count = bounds.length - 1;
             for (let i = 0; i < count; i++) {
               signal.throwIfAborted();
               reporter.status(`${source.title} · part ${i + 1}/${count}`);
-              const start = i * options.settings.chunkSeconds;
-              const end = i === count - 1 ? audio!.duration : Math.min(audio!.duration, start + options.settings.chunkSeconds);
-              const offset = Math.max(0, start - 1);
+              const start = bounds[i]!, end = bounds[i + 1]!;
               const chunk = count === 1 ? audio!.path : join(audio!.directory, 'chunk.wav');
-              if (count > 1) await slice(audio!.path, chunk, offset, Math.min(audio!.duration, end + 1) - offset, signal);
+              if (count > 1) await slice(audio!.path, chunk, start, end - start, signal);
               const result = await engine.transcribe(chunk, signal);
-              words.push(...offsetWords(result.words, offset, start, end));
+              words.push(...offsetWords(result.words, start, end));
             }
             transcript = { schemaVersion: 1, source, model: { id: options.settings.model, revision: options.settings.revision, license: 'CC-BY-4.0' },
               settings: options.settings, duration: audio!.duration, createdAt: new Date().toISOString(),
