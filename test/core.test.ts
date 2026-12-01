@@ -127,6 +127,6 @@ test('unpinned model revisions are refused before anything is downloaded', () =>
   requirePinnedRevision(MODELS.sv.id, MODELS.sv.revision);
 });
 
-test('every model is pinned to a published commit', { todo: 'pin KlangAI/pianissimo-no before release' }, () => {
+test('every model is pinned to a published commit', () => {
   for (const model of Object.values(MODELS)) assert.match(model.revision, /^[a-f0-9]{40}$/, model.id);
 });
