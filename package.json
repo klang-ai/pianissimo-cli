@@ -1,6 +1,6 @@
 {
   "name": "@klangai/pianissimo-cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Swedish, Danish and Norwegian speech to text for files, podcasts and media URLs, powered by Klang Pianissimo.",
   "license": "MIT",
   "author": "Klang",
