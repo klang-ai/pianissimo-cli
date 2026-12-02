@@ -77,3 +77,22 @@ test('the Danish model and checkpoint file are sent to the worker', { skip: proc
   `, 'cpu', settingsFor('da'));
   assert.equal((await engine.transcribe('/tmp/input.wav', new AbortController().signal)).text, 'Hej');
 });
+
+test('the Nynorsk prompt is sent to the worker with the Norwegian checkpoint', { skip: process.platform === 'win32' }, async t => {
+  const engine = await worker(t, `
+    const args = process.argv.slice(2);
+    const value = name => args[args.indexOf(name) + 1];
+    if (value('--model') !== 'KlangAI/pianissimo-no' || value('--filename') !== 'pianissimo-no.nemo' || value('--target-lang') !== 'nn') process.exit(2);
+    console.log(JSON.stringify({type:'ready',device:'cpu'}));
+    require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+      const req = JSON.parse(line);
+      console.log(JSON.stringify({type:'result',id:req.id,text:'Eg',words:[{text:'Eg',start:0,end:1}]}));
+    });
+  `, 'cpu', { ...settingsFor('nn'), revision: 'c'.repeat(40) });
+  assert.equal((await engine.transcribe('/tmp/input.wav', new AbortController().signal)).text, 'Eg');
+});
+
+test('an unpinned model revision fails before the worker starts', { skip: process.platform === 'win32' }, async t => {
+  const engine = await worker(t, 'process.exit(3);', 'cpu', { ...settingsFor('nb'), revision: 'main' });
+  await assert.rejects(engine.transcribe('/tmp/input.wav', new AbortController().signal), /no published revision/);
+});

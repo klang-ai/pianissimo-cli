@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MODELS, ROOT, paths, pythonPath, type Language } from './config.js';
+import { MODELS, ROOT, paths, pythonPath, requirePinnedRevision, type Language } from './config.js';
 import { run } from './process.js';
 import { importModels } from './state.js';
 import { message } from './util.js';
@@ -84,6 +84,7 @@ export async function doctor(signal: AbortSignal, language: Language = 'sv'): Pr
 }
 export async function setup(options: { python?: string; from?: string; language?: Language; signal: AbortSignal; reporter: Reporter }) {
   const language = options.language ?? 'sv';
+  requirePinnedRevision(MODELS[language].id, MODELS[language].revision);
   const home = paths();
   await mkdir(home.root, { recursive: true, mode: 0o700 });
   const controller = new AbortController();
@@ -139,6 +140,7 @@ export async function setup(options: { python?: string; from?: string; language?
 export async function downloadModel(signal: AbortSignal, onStatus: (text: string) => void = () => {}, language: Language = 'sv') {
   const home = paths();
   const model = MODELS[language];
+  requirePinnedRevision(model.id, model.revision);
   // Dependencies may have consumed the space checked before installation.
   await checkModelSpace(home, language);
   let result: Record<string, unknown> | undefined;

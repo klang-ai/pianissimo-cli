@@ -43,6 +43,7 @@ def main():
     parser.add_argument("--model", default="KlangAI/pianissimo-sv")
     parser.add_argument("--revision", default="8f1f6d8f8bd7482a5ea1d2bfaf6ef5be61597138")
     parser.add_argument("--filename", default="pianissimo-sv.nemo")
+    parser.add_argument("--target-lang", help="written standard for models with a language prompt")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto")
     parser.add_argument("--cache-dir", required=True)
     args = parser.parse_args()
@@ -90,6 +91,10 @@ def main():
     actual_device = next(model.parameters()).device.type
     if actual_device != device:
         raise RuntimeError(f"The model loaded on {actual_device} instead of the requested {device} device.")
+    if args.target_lang:
+        prompts = model.cfg.get("model_defaults", {}).get("prompt_dictionary") or {}
+        if args.target_lang not in prompts:
+            raise RuntimeError(f"This model has no language prompt for {args.target_lang}.")
     emit({"type": "ready", **runtime, "revision": args.revision})
     for line in sys.stdin:
         request = None
@@ -99,10 +104,19 @@ def main():
                 break
             if request.get("type") != "transcribe" or not isinstance(request.get("path"), str):
                 raise ValueError("Expected a transcribe request with an audio path.")
+            audio, prompt = request["path"], {}
+            if args.target_lang:
+                # NeMo 3.0 applies target_lang only to in-memory audio. For file paths it
+                # drops it and fails on a missing prompt, so load the 16 kHz mono WAV here.
+                import soundfile
+                audio, rate = soundfile.read(request["path"], dtype="float32")
+                if rate != model.cfg.preprocessor.sample_rate or audio.ndim != 1:
+                    raise ValueError("Expected mono audio at the model's sample rate.")
+                prompt = {"target_lang": args.target_lang}
             with torch.inference_mode():
-                hypotheses = model.transcribe(audio=[request["path"]], batch_size=1,
+                hypotheses = model.transcribe(audio=[audio], batch_size=1,
                                                return_hypotheses=True, timestamps=True,
-                                               num_workers=0, verbose=False)
+                                               num_workers=0, verbose=False, **prompt)
             emit({"type": "result", "id": request["id"], **normalize(hypotheses[0])})
         except Exception as error:
             traceback.print_exc(file=sys.stderr)

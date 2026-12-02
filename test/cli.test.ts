@@ -36,8 +36,12 @@ test('CLI help, validation, and JSON dry-run work without model dependencies or 
   assert.equal(apple.status, 0); assert.equal(JSON.parse(apple.stdout.trim().split('\n').at(-1)!).count, 1);
   const danish = cli([file, '--dry-run', '--language', 'da', '--json'], home);
   assert.equal(danish.status, 0, danish.stderr);
-  const norwegian = cli([file, '--dry-run', '--language', 'no'], home);
-  assert.notEqual(norwegian.status, 0); assert.match(norwegian.stderr, /Allowed choices/);
+  for (const language of ['nb', 'nn', 'no']) {
+    const norwegian = cli([file, '--dry-run', '--language', language, '--json'], home);
+    assert.equal(norwegian.status, 0, norwegian.stderr);
+  }
+  const unknownLanguage = cli([file, '--dry-run', '--language', 'nynorsk'], home);
+  assert.notEqual(unknownLanguage.status, 0); assert.match(unknownLanguage.stderr, /Allowed choices are sv, da, nb, nn, no/);
   const unknown = cli([file, '--dry-run', '--device', 'metal'], home);
   assert.notEqual(unknown.status, 0); assert.match(unknown.stderr, /Allowed choices/);
   for (const alias of ['transcribe', 'youtube']) {

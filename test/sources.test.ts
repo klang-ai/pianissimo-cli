@@ -84,6 +84,19 @@ test('model migration resolves HF snapshot symlinks and reuses bytes without tou
   assert.equal(await readFile(target, 'utf8'), 'weights');
 });
 
+test('model migration also reuses Danish and Norwegian snapshots', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'pianissimo-import-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const old = join(root, 'old'), home = paths(join(root, 'new'));
+  const revision = 'd'.repeat(40);
+  for (const [repo, file] of [['models--KlangAI--pianissimo-da', 'pianissimo-da.nemo'], ['models--KlangAI--pianissimo-no', 'pianissimo-no.nemo']]) {
+    await mkdir(join(old, 'models', repo!, 'snapshots', revision), { recursive: true });
+    await writeFile(join(old, 'models', repo!, 'snapshots', revision, file!), 'weights');
+  }
+  assert.equal(await importModels(home, [old]), 2);
+  assert.equal(await readFile(join(home.models, 'models--KlangAI--pianissimo-no', 'snapshots', revision, 'pianissimo-no.nemo'), 'utf8'), 'weights');
+});
+
 
 test('CDATA descriptions do not count as nested XML; actual excessive nesting is rejected', () => {
   const description = '<description><![CDATA[' + '<br>'.repeat(200) + ']]></description>';

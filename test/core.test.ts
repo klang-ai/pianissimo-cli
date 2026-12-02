@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { DEFAULT_SETTINGS, modelFilename, settingsFor } from '../src/config.js';
+import { DEFAULT_SETTINGS, MODELS, modelFilename, requirePinnedRevision, settingsFor } from '../src/config.js';
 import { cues, render, timestamp, exportTranscript } from '../src/export.js';
 import { cacheKey, cleanTerminal, safeName } from '../src/util.js';
 import { localSources } from '../src/sources.js';
@@ -128,4 +128,26 @@ test('Unicode export names fit byte-limited filesystems and retain whole code po
       assert.ok((await readFile(file, 'utf8')).length > 0);
     }
   }
+});
+
+test('Bokmål and Nynorsk share the Norwegian model but never share cached transcripts', () => {
+  const bokmal = settingsFor('nb'), nynorsk = settingsFor('nn');
+  assert.equal(bokmal.model, 'KlangAI/pianissimo-no');
+  assert.equal(nynorsk.model, bokmal.model);
+  assert.equal(bokmal.revision, nynorsk.revision);
+  assert.equal(modelFilename(bokmal.model), 'pianissimo-no.nemo');
+  assert.equal(bokmal.chunkSeconds, 120);
+  assert.equal(bokmal.targetLang, 'nb'); assert.equal(nynorsk.targetLang, 'nn');
+  assert.equal(settingsFor('da').targetLang, undefined);
+  assert.notEqual(cacheKey(transcript.source, bokmal), cacheKey(transcript.source, nynorsk));
+  assert.match(render({ ...transcript, settings: nynorsk }, 'md'), /Model: .*, nn\)/);
+});
+
+test('unpinned model revisions are refused before anything is downloaded', () => {
+  assert.throws(() => requirePinnedRevision('KlangAI/pianissimo-no', 'main'), /no published revision/);
+  requirePinnedRevision(MODELS.sv.id, MODELS.sv.revision);
+});
+
+test('every model is pinned to a published commit', () => {
+  for (const model of Object.values(MODELS)) assert.match(model.revision, /^[a-f0-9]{40}$/, model.id);
 });

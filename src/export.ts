@@ -45,7 +45,7 @@ export function render(transcript: Transcript, format: Format): string {
   if (format === 'txt') return transcript.text + '\n';
   if (format === 'md') {
     const title = transcript.source.title.replace(/[\r\n]/g, ' ').replace(/[\\`*_{}\[\]<>#]/g, '\\$&');
-    return `# ${title}\n\nSource: ${transcript.source.location.replace(/[\r\n]/g, '')}\n\nModel: ${transcript.model.id} (${transcript.model.revision})\n\n${transcript.text}\n`;
+    return `# ${title}\n\nSource: ${transcript.source.location.replace(/[\r\n]/g, '')}\n\nModel: ${transcript.model.id} (${transcript.model.revision}${transcript.settings.targetLang ? `, ${transcript.settings.targetLang}` : ''})\n\n${transcript.text}\n`;
   }
   const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const content = cues(transcript.words).map((cue, i) => {
