@@ -55,7 +55,7 @@ export function quietestSample(samples: Int16Array, lo: number, hi: number): num
 }
 
 // Times at which to cut a recording into parts of at most chunkSeconds, each cut at the quietest moment shortly
-// before the limit. Parts cut in a pause need no overlap, so no word is transcribed twice or dropped at a cut.
+// before the limit, so that a cut usually falls in a pause.
 export async function cutPoints(path: string, duration: number, chunkSeconds: number): Promise<number[]> {
   const cuts: number[] = [];
   const file = await open(path, 'r');

@@ -75,8 +75,12 @@ test('parts are cut in a pause and their words keep global timestamps', async t 
   assert.ok(cuts[0]! > 18.1 && cuts[0]! < 18.9, `first cut at ${cuts[0]}`);
   assert.ok(cuts[1]! > 36.1 && cuts[1]! < 36.9, `second cut at ${cuts[1]}`);
   assert.deepEqual(await cutPoints(wav, 20.01, 20), []);
-  assert.deepEqual(offsetWords([{ text: 'ett', start: 1, end: 2 }, { text: 'två', start: 2, end: 3.5 }], 17.5, 20.8),
+  assert.deepEqual(offsetWords([{ text: 'ett', start: 1, end: 2 }, { text: 'två', start: 2, end: 3.5 }], 17.5, 18.5, 20.8),
     [{ text: 'ett', start: 18.5, end: 19.5 }, { text: 'två', start: 19.5, end: 20.8 }]);
+  // A cut inside a word: both parts hear it whole, and only the part holding its midpoint keeps it.
+  const left = offsetWords([{ text: 'ett', start: 118.8, end: 119.6 }, { text: 'två', start: 119.7, end: 120.4 }], 0, 0, 119.95);
+  const right = offsetWords([{ text: 'två', start: 0.75, end: 1.45 }, { text: 'tre', start: 1.5, end: 2 }], 118.95, 119.95, 240);
+  assert.deepEqual([...left, ...right].map(word => word.text), ['ett', 'två', 'tre']);
   assert.throws(() => parseRecognition({ text: 'hi', words: [] }), /no word timestamps/);
   assert.throws(() => parseRecognition({ text: 'hi', words: [{ text: 'hi', start: NaN, end: 2 }] }), /invalid word timestamps/);
 });
