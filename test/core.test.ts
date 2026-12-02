@@ -9,6 +9,7 @@ import { cacheKey, cleanTerminal, safeName } from '../src/util.js';
 import { localSources } from '../src/sources.js';
 import { mediaUrl } from '../src/feeds.js';
 import { parseRecognition } from '../src/engine.js';
+import { cutPoints } from '../src/media.js';
 import { offsetWords } from '../src/pipeline.js';
 import { acquireLock } from '../src/lock.js';
 import type { Transcript } from '../src/types.js';
@@ -56,10 +57,30 @@ test('Swedish settings and cache keys are unchanged; Danish uses its own model a
   assert.notEqual(cacheKey(transcript.source, danish), cacheKey(transcript.source, DEFAULT_SETTINGS));
 });
 
-test('overlap ownership keeps each boundary word once with global timestamps', () => {
-  const left = offsetWords([{ text: 'ett', start: 119, end: 120 }, { text: 'två', start: 120, end: 121 }], 0, 0, 120);
-  const right = offsetWords([{ text: 'ett', start: 0, end: 1 }, { text: 'två', start: 1, end: 2 }], 119, 120, 240);
-  assert.deepEqual([...left, ...right], [{ text: 'ett', start: 119, end: 120 }, { text: 'två', start: 120, end: 121 }]);
+test('parts are cut in a pause and their words keep global timestamps', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'pianissimo-cuts-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  // 50 seconds of tone with one second of silence from 18 s and from 36 s.
+  const samples = new Int16Array(50 * 16000).map((_, i) => Math.round(8000 * Math.sin(i / 5)));
+  samples.fill(0, 18 * 16000, 19 * 16000); samples.fill(0, 36 * 16000, 37 * 16000);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0); header.writeUInt32LE(36 + samples.byteLength, 4); header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22); header.writeUInt32LE(16000, 24);
+  header.writeUInt32LE(32000, 28); header.writeUInt16LE(2, 32); header.writeUInt16LE(16, 34); header.write('data', 36);
+  header.writeUInt32LE(samples.byteLength, 40);
+  const wav = join(dir, 'audio.wav');
+  await writeFile(wav, Buffer.concat([header, Buffer.from(samples.buffer)]));
+  const cuts = await cutPoints(wav, 50, 20);
+  assert.equal(cuts.length, 2);
+  assert.ok(cuts[0]! > 18.1 && cuts[0]! < 18.9, `first cut at ${cuts[0]}`);
+  assert.ok(cuts[1]! > 36.1 && cuts[1]! < 36.9, `second cut at ${cuts[1]}`);
+  assert.deepEqual(await cutPoints(wav, 20.01, 20), []);
+  assert.deepEqual(offsetWords([{ text: 'ett', start: 1, end: 2 }, { text: 'två', start: 2, end: 3.5 }], 17.5, 18.5, 20.8),
+    [{ text: 'ett', start: 18.5, end: 19.5 }, { text: 'två', start: 19.5, end: 20.8 }]);
+  // A cut inside a word: both parts hear it whole, and only the part holding its midpoint keeps it.
+  const left = offsetWords([{ text: 'ett', start: 118.8, end: 119.6 }, { text: 'två', start: 119.7, end: 120.4 }], 0, 0, 119.95);
+  const right = offsetWords([{ text: 'två', start: 0.75, end: 1.45 }, { text: 'tre', start: 1.5, end: 2 }], 118.95, 119.95, 240);
+  assert.deepEqual([...left, ...right].map(word => word.text), ['ett', 'två', 'tre']);
   assert.throws(() => parseRecognition({ text: 'hi', words: [] }), /no word timestamps/);
   assert.throws(() => parseRecognition({ text: 'hi', words: [{ text: 'hi', start: NaN, end: 2 }] }), /invalid word timestamps/);
 });

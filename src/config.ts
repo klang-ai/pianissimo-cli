@@ -17,7 +17,7 @@ export const REVISION = MODELS.sv.revision;
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_SETTINGS: Settings = {
   // Recompute transcripts that may have been produced by the broken MPS build.
-  model: MODEL, revision: REVISION, device: 'auto', chunkSeconds: 120, pipelineVersion: 4,
+  model: MODEL, revision: REVISION, device: 'auto', chunkSeconds: 120, pipelineVersion: 5,
 };
 export function settingsFor(language: Language): Settings {
   const model = MODELS[language];

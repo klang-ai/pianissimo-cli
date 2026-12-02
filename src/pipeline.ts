@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { paths } from './config.js';
 import { TranscriptCache } from './cache.js';
 import { acquireLock } from './lock.js';
-import { prepareAudio, sliceAudio } from './media.js';
+import { cutPoints, prepareAudio, sliceAudio } from './media.js';
 import { EngineError, NemoEngine } from './engine.js';
 import { exportStem, exportTranscript } from './export.js';
 import { cacheKey, message, duration, hashFile } from './util.js';
@@ -11,6 +11,9 @@ import { importModels } from './state.js';
 import type { Reporter } from './reporter.js';
 import type { Engine, RunOptions, Source, Transcript, Word } from './types.js';
 
+// Each part is transcribed with a second of audio on both sides, so a word at a cut that is not a pause is heard
+// whole by both parts. The part that contains the word's midpoint keeps it.
+export const OVERLAP_SECONDS = 1;
 export function offsetWords(words: Word[], offset: number, start: number, end: number): Word[] {
   return words.filter(word => {
     const midpoint = offset + (word.start + word.end) / 2;
@@ -110,15 +113,15 @@ export async function runSources(sources: ((signal: AbortSignal) => AsyncIterabl
             modelCacheReady = true;
             const started = performance.now();
             const words: Word[] = [];
-            const count = Math.max(1, Math.ceil((audio!.duration - 0.02) / options.settings.chunkSeconds));
+            const bounds = [0, ...await cutPoints(audio!.path, audio!.duration, options.settings.chunkSeconds), audio!.duration];
+            const count = bounds.length - 1;
             for (let i = 0; i < count; i++) {
               signal.throwIfAborted();
               reporter.status(`${source.title} · part ${i + 1}/${count}`);
-              const start = i * options.settings.chunkSeconds;
-              const end = i === count - 1 ? audio!.duration : Math.min(audio!.duration, start + options.settings.chunkSeconds);
-              const offset = Math.max(0, start - 1);
+              const start = bounds[i]!, end = bounds[i + 1]!;
+              const offset = Math.max(0, start - OVERLAP_SECONDS);
               const chunk = count === 1 ? audio!.path : join(audio!.directory, 'chunk.wav');
-              if (count > 1) await slice(audio!.path, chunk, offset, Math.min(audio!.duration, end + 1) - offset, signal);
+              if (count > 1) await slice(audio!.path, chunk, offset, Math.min(audio!.duration, end + OVERLAP_SECONDS) - offset, signal);
               const result = await engine.transcribe(chunk, signal);
               words.push(...offsetWords(result.words, offset, start, end));
             }
