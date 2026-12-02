@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { Settings } from './types.js';
 
 export const VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
-const NORWEGIAN = { id: 'KlangAI/pianissimo-no', revision: 'a801b87b18e3e3ac1ec14040a4e0a2bf7ea944a3', filename: 'pianissimo-no.nemo', chunkSeconds: 120 } as const;
+const NORWEGIAN = { id: 'KlangAI/pianissimo-no', revision: '0a01e143228da6b89cdcffd62047581ef1855ed2', filename: 'pianissimo-no.nemo', chunkSeconds: 120 } as const;
 export const MODELS = {
   sv: { id: 'KlangAI/pianissimo-sv', revision: '8f1f6d8f8bd7482a5ea1d2bfaf6ef5be61597138', filename: 'pianissimo-sv.nemo', chunkSeconds: 120 },
   da: { id: 'KlangAI/pianissimo-da', revision: '1af16817a76d1324e6ee11daad42cb0d6cf7e5b5', filename: 'pianissimo-da.nemo', chunkSeconds: 120 },
